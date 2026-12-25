@@ -165,6 +165,7 @@ h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15}
 .sw{width:52px;height:52px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px var(--line)}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 4px #3A2456;transform:scale(1.12)}
 .hzbig{font-family:var(--hanzi);color:var(--zh);font-size:3.4rem;line-height:1}
+.ltbig{font-family:"Nunito","Segoe UI",system-ui,sans-serif;font-weight:800;color:var(--accent);font-size:3.2rem;line-height:1}
 .trace{background:#fff;border:3px solid var(--line);border-radius:32px;padding:12px;width:100%;max-width:420px}
 .trace svg{width:100%;height:auto;display:block;touch-action:none;-webkit-user-select:none;user-select:none}
 .hs{fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -983,8 +984,11 @@ VIEWS.colour=app=>{
   setTimeout(()=>play(cardLangs().map(l=>sayWord(w,l))),300);
 };
 
-/* ---------- Write: trace Chinese characters ----------
-   Strokes are drawn on a 100 x 100 grid, in stroke order, each as a list of points. */
+/* ---------- Write: trace characters, letters and numbers ----------
+   Strokes are drawn on a 100 x 100 grid, in writing order, each as a list of points.
+   arc() makes the round parts: angles in degrees, 0 = right, 90 = down; going down in angle is anticlockwise. */
+function arc(cx,cy,rx,ry,a1,a2,step=15){const pts=[],n=Math.max(2,Math.ceil(Math.abs(a2-a1)/step));
+  for(let i=0;i<=n;i++){const t=(a1+(a2-a1)*i/n)*Math.PI/180;pts.push([+(cx+rx*Math.cos(t)).toFixed(1),+(cy+ry*Math.sin(t)).toFixed(1)])}return pts}
 const HANZI_WRITE=[
  {ch:"一",py:"yī",en:"one",sv:"ett",pic:"n:1",s:[[[14,50],[86,50]]]},
  {ch:"二",py:"èr",en:"two",sv:"två",pic:"n:2",s:[[[26,32],[74,32]],[[12,70],[88,70]]]},
@@ -1002,18 +1006,91 @@ const HANZI_WRITE=[
  {ch:"中",py:"zhōng",en:"middle",sv:"mitten",pic:"middle",s:[[[22,30],[22,66]],[[22,30],[78,30],[78,66]],[[22,64],[78,64]],[[50,6],[50,94]]]},
  {ch:"木",py:"mù",en:"wood",sv:"trä",pic:"tree",s:[[[12,36],[88,36]],[[50,6],[50,94]],[[48,38],[34,62],[12,84]],[[52,38],[68,62],[90,82]]]},
  {ch:"火",py:"huǒ",en:"fire",sv:"eld",pic:"fire",s:[[[26,30],[18,50]],[[74,26],[62,46]],[[50,8],[48,48],[36,72],[12,92]],[[50,50],[66,74],[90,92]]]},
- {ch:"水",py:"shuǐ",en:"water",sv:"vatten",pic:"water",s:[[[50,6],[50,90],[42,84]],[[16,36],[38,36],[14,72]],[[68,24],[54,44]],[[54,44],[70,68],[90,88]]]}
+ {ch:"水",py:"shuǐ",en:"water",sv:"vatten",pic:"water",s:[[[50,6],[50,90],[42,84]],[[16,36],[38,36],[14,72]],[[68,24],[54,44]],[[54,44],[70,68],[90,88]]]},
+ {ch:"工",py:"gōng",en:"work",sv:"arbete",pic:"blocks",s:[[[24,18],[76,18]],[[50,18],[50,82]],[[14,82],[86,82]]]},
+ {ch:"土",py:"tǔ",en:"earth",sv:"jord",pic:"rock",s:[[[26,40],[74,40]],[[50,12],[50,82]],[[12,82],[88,82]]]},
+ {ch:"王",py:"wáng",en:"king",sv:"kung",pic:"king",s:[[[24,16],[76,16]],[[28,48],[72,48]],[[50,16],[50,84]],[[14,84],[86,84]]]},
+ {ch:"天",py:"tiān",en:"sky",sv:"himmel",pic:"cloud",s:[[[26,24],[74,24]],[[14,48],[86,48]],[[50,10],[48,52],[36,72],[14,90]],[[50,54],[66,74],[90,90]]]},
+ {ch:"子",py:"zǐ",en:"child",sv:"barn",pic:"baby",s:[[[26,16],[70,16],[50,34]],[[50,34],[54,50],[52,84],[42,80]],[[14,54],[86,54]]]},
+ {ch:"女",py:"nǚ",en:"woman",sv:"kvinna",pic:"mummy",s:[[[48,10],[30,54],[74,84]],[[66,30],[56,60],[24,90]],[[12,52],[88,52]]]},
+ {ch:"目",py:"mù",en:"eye",sv:"öga",pic:"eye",s:[[[26,10],[26,90]],[[26,10],[74,10],[74,90]],[[26,36],[74,36]],[[26,62],[74,62]],[[26,88],[74,88]]]},
+ {ch:"田",py:"tián",en:"field",sv:"åker",pic:"field",s:[[[20,14],[20,88]],[[20,14],[80,14],[80,88]],[[20,50],[80,50]],[[50,14],[50,88]],[[20,86],[80,86]]]},
+ {ch:"门",py:"mén",en:"door",sv:"dörr",pic:"door",s:[[[24,10],[32,22]],[[24,28],[24,92]],[[40,16],[78,16],[78,88],[68,82]]]}
 ];
+/* Lowercase letters sit on handwriting lines: top 10, middle 40, base 80, tail 95. */
+const aBowl=()=>arc(50,60,18,18,-40,-360),oRing=()=>arc(50,60,19,19,-90,-450);
+const LOWER={
+ a:[aBowl(),[[68,42],[68,80]]], b:[[[32,10],[32,80]],arc(50,62,18,18,180,540)], c:[arc(52,60,19,19,-40,-320)], d:[aBowl(),[[68,10],[68,80]]],
+ e:[[[32,60],[68,60]].concat(arc(50,60,18,18,0,-310).slice(1))], f:[[[72,16],[64,10],[54,12],[50,22],[50,80]],[[36,40],[66,40]]],
+ g:[arc(50,56,16,16,-40,-360),[[66,40],[66,86],[60,94],[46,94],[38,88]]], h:[[[32,10],[32,80]],[[32,56],[40,44],[52,40],[64,46],[68,56],[68,80]]],
+ i:[[[50,40],[50,80]],[[50,22],[50,27]]], j:[[[56,40],[56,88],[50,95],[40,93]],[[56,22],[56,27]]],
+ k:[[[32,10],[32,80]],[[64,40],[32,64]],[[42,56],[66,80]]], l:[[[50,10],[50,80]]],
+ m:[[[26,40],[26,80]],[[26,54],[32,43],[40,40],[48,45],[50,54],[50,80]],[[50,54],[56,43],[64,40],[72,45],[74,54],[74,80]]],
+ n:[[[32,40],[32,80]],[[32,54],[40,43],[52,40],[64,45],[68,56],[68,80]]], o:[oRing()],
+ p:[[[32,40],[32,96]],arc(50,58,18,18,180,540)], q:[arc(50,58,18,18,-40,-360),[[68,40],[68,96]]],
+ r:[[[34,40],[34,80]],[[34,56],[42,44],[54,40],[66,43]]],
+ s:[[[66,44],[56,40],[42,41],[35,48],[38,56],[50,60],[62,64],[66,72],[60,79],[46,80],[34,76]]],
+ t:[[[48,16],[48,72],[54,80],[64,80]],[[34,40],[64,40]]], u:[[[32,40],[32,66],[38,77],[50,80],[62,76],[68,66]],[[68,40],[68,80]]],
+ v:[[[30,40],[50,80],[70,40]]], w:[[[22,40],[34,80],[50,50],[66,80],[78,40]]], x:[[[32,40],[68,80]],[[68,40],[32,80]]],
+ y:[[[32,40],[50,74]],[[68,40],[50,74],[38,96]]], z:[[[32,40],[68,40],[32,80],[68,80]]]
+};
+const UPPER={
+ A:[[[50,10],[24,80]],[[50,10],[76,80]],[[34,54],[66,54]]],
+ B:[[[30,10],[30,80]],[[30,10],[56,10],[66,18],[66,30],[56,44],[30,44]],[[30,44],[60,44],[70,54],[70,70],[60,80],[30,80]]],
+ C:[arc(54,45,34,35,-40,-320)], D:[[[30,10],[30,80]],[[30,10],[52,10],[68,22],[72,45],[68,68],[52,80],[30,80]]],
+ E:[[[30,10],[30,80]],[[30,10],[70,10]],[[30,45],[62,45]],[[30,80],[70,80]]], F:[[[30,10],[30,80]],[[30,10],[70,10]],[[30,45],[62,45]]],
+ G:[arc(52,45,32,35,-40,-330),[[56,52],[82,52]]], H:[[[28,10],[28,80]],[[72,10],[72,80]],[[28,45],[72,45]]],
+ I:[[[50,10],[50,80]]], J:[[[62,10],[62,66],[54,78],[42,80],[32,72]]], K:[[[30,10],[30,80]],[[70,10],[30,50]],[[42,40],[72,80]]],
+ L:[[[32,10],[32,80],[70,80]]], M:[[[22,10],[22,80]],[[22,10],[50,56],[78,10]],[[78,10],[78,80]]],
+ N:[[[28,10],[28,80]],[[28,10],[72,80]],[[72,80],[72,10]]], O:[arc(50,45,30,35,-90,-450)],
+ P:[[[30,10],[30,80]],[[30,10],[58,10],[70,20],[70,36],[58,46],[30,46]]], Q:[arc(50,45,30,35,-90,-450),[[58,62],[80,86]]],
+ R:[[[30,10],[30,80]],[[30,10],[58,10],[70,20],[70,36],[58,46],[30,46]],[[48,46],[72,80]]],
+ S:[[[70,18],[58,10],[40,10],[30,18],[32,32],[50,42],[66,50],[72,62],[66,76],[50,80],[34,78],[26,70]]],
+ T:[[[24,10],[76,10]],[[50,10],[50,80]]], U:[[[28,10],[28,58],[36,74],[50,80],[64,74],[72,58],[72,10]]],
+ V:[[[24,10],[50,80],[76,10]]], W:[[[16,10],[32,80],[50,30],[68,80],[84,10]]], X:[[[28,10],[72,80]],[[72,10],[28,80]]],
+ Y:[[[26,10],[50,44]],[[74,10],[50,44],[50,80]]], Z:[[[28,10],[72,10],[28,80],[72,80]]]
+};
+const DIGITS={
+ "0":[arc(50,45,22,34,-90,-450)], "1":[[[38,22],[52,10],[52,80]]], "2":[[[30,24],[38,12],[52,10],[64,16],[68,28],[62,42],[30,80],[70,80]]],
+ "3":[[[32,16],[44,10],[58,12],[66,22],[62,36],[48,42],[62,48],[70,60],[66,74],[52,80],[38,78],[30,70]]],
+ "4":[[[56,10],[26,58],[76,58]],[[58,34],[58,80]]], "5":[[[36,10],[32,40],[50,36],[64,42],[70,56],[64,72],[50,80],[34,76]],[[36,10],[66,10]]],
+ "6":[[[62,12],[48,10],[36,20],[30,40],[30,60],[38,76],[52,80],[64,72],[68,58],[62,46],[48,42],[36,48],[30,58]]],
+ "7":[[[28,10],[72,10],[42,80]]], "8":[[[64,20],[52,10],[38,14],[34,26],[44,38],[60,46],[68,60],[62,76],[50,80],[36,76],[32,62],[40,48],[56,40],[66,28],[64,20]]],
+ "9":[[[68,30],[60,14],[48,10],[36,16],[32,30],[38,42],[52,46],[66,38],[68,30],[66,80]]]
+};
+const SVLET={"å":[...LOWER.a,arc(50,26,6,6,-90,-450)],"ä":[...LOWER.a,[[42,26],[42,31]],[[58,26],[58,31]]],"ö":[...LOWER.o,[[42,28],[42,33]],[[58,28],[58,33]]]};
+const SVKEY={"å":{pic:"n:8",sv:"åtta",en:"eight",zh:"八",py:"bā"},"ä":{pic:"apple",sv:"äpple",en:"apple",zh:"苹果",py:"píngguǒ"},"ö":{pic:"ear",sv:"öra",en:"ear",zh:"耳朵",py:"ěrduo"}};
+/* A letter's picture word, with its Swedish and Chinese names when a word deck has it. */
+function letterWord(l){const k=SOUNDS[l.toLowerCase()]||SOUNDS[l.toLowerCase()+"u"];const kw=k[1];const w=WORDS.find(x=>x.en===kw&&!x.deck.chars&&!x.deck.phrase);
+  return {pic:k[2],en:kw,sv:w?w.sv:"",zh:w?w.zh:"",py:w?w.py:""}}
 const ptsAttr=st=>st.map(p=>p.join(",")).join(" ");
+/* Rounds off the corners of a curvy stroke (Chaikin), keeping its first and last points. */
+function chaikin(st){const out=[st[0]];for(let i=0;i<st.length-1;i++){const [x0,y0]=st[i],[x1,y1]=st[i+1];
+  if(i>0)out.push([+(x0*.75+x1*.25).toFixed(1),+(y0*.75+y1*.25).toFixed(1)]);if(i<st.length-2)out.push([+(x0*.25+x1*.75).toFixed(1),+(y0*.25+y1*.75).toFixed(1)])}
+  out.push(st[st.length-1]);return out}
+const CURVY="fghjmnrstuSJUBDPR235689";
+const smooth=(ch,strokes)=>strokes.map(st=>CURVY.includes(ch)&&st.length>=4?chaikin(chaikin(st)):st);
+const WRITE_SETS={
+ zh:{label:"中文",grid:"zh",items:HANZI_WRITE.map(h=>({ch:h.ch,s:h.s,lang:"zh",key:h.ch,sub:h.py,word:{pic:h.pic,en:h.en,sv:h.sv,zh:h.ch,py:h.py},first:"zh"}))},
+ lower:{label:"abc",grid:"lines",items:Object.keys(LOWER).map(l=>({ch:l,s:smooth(l,LOWER[l]),lang:"en",key:"lower:"+l,sub:letterWord(l).en,word:letterWord(l),first:"en",say:`${l.toUpperCase()} is for ${letterWord(l).en}`}))},
+ upper:{label:"ABC",grid:"lines",items:Object.keys(UPPER).map(l=>({ch:l,s:smooth(l,UPPER[l]),lang:"en",key:"upper:"+l,sub:letterWord(l).en,word:letterWord(l),first:"en",say:`Capital ${l} is for ${letterWord(l).en}`}))},
+ sv:{label:"å ä ö",grid:"lines",items:Object.keys(SVLET).map(l=>({ch:l,s:SVLET[l],lang:"sv",key:"sv:"+l,sub:SVKEY[l].sv,word:SVKEY[l],first:"sv",say:`${l} som i ${SVKEY[l].sv}`}))},
+ num:{label:"123",grid:"lines",items:Object.keys(DIGITS).map(d=>{const n=+d;const w=n?deckList("numbers")[n-1]:{pic:"n:0",en:"zero",sv:"noll",zh:"零",py:"líng"};
+   return {ch:d,s:smooth(d,DIGITS[d]),lang:"num",key:"num:"+d,sub:w.en,word:{pic:n?w.pic:"circle",en:w.en,sv:w.sv,zh:w.zh,py:w.py},first:null}})}
+};
+
 function resample(st,step=3){const out=[st[0]];for(let i=1;i<st.length;i++){const [x0,y0]=st[i-1],[x1,y1]=st[i];const d=Math.hypot(x1-x0,y1-y0),n=Math.max(1,Math.round(d/step));for(let k=1;k<=n;k++)out.push([x0+(x1-x0)*k/n,y0+(y1-y0)*k/n])}return out}
 const strokeLen=st=>st.slice(1).reduce((a,p,i)=>a+Math.hypot(p[0]-st[i][0],p[1]-st[i][1]),0);
+const writeLangs=it=>{const ls=settings.gameLang==="mix"?settings.order:[settings.gameLang];const f=it.first;return (f?[f,...ls.filter(l=>l!==f)]:ls).filter(l=>it.word[l])};
 VIEWS.write=app=>{
+  const setId=WRITE_SETS[view.set]?view.set:"zh",set=WRITE_SETS[setId];
   if(view.i==null){
-    app.innerHTML=`<div class="wrap">${buddy("Pick a character to write!")}
-      <div class="tiles">${HANZI_WRITE.map((h,i)=>`<button class="tile sm" data-i="${i}"><span class="ic hzbig">${h.ch}</span><b>${h.py}</b><small>${esc(h.en)} · ${esc(h.sv)}${writeDone[h.ch]?" "+ico("star"):""}</small></button>`).join("")}</div></div>`;
-    return $$("[data-i]").forEach(b=>b.onclick=()=>go("write",{i:+b.dataset.i,back:()=>go("write")}))}
-  const H=HANZI_WRITE[view.i];let k=0,drawing=false,idx=0,live=[],samples=[];
-  const meaning=()=>({id:"w:"+H.ch,pic:H.pic,en:H.en,sv:H.sv,zh:H.ch,py:H.py});
+    app.innerHTML=`<div class="wrap">${buddy("What shall we write today?")}
+      <div class="pills">${Object.entries(WRITE_SETS).map(([k,st])=>`<button class="pill big" data-set="${k}" aria-pressed="${k===setId}">${st.label}</button>`).join("")}</div>
+      <div class="tiles">${set.items.map((it,i)=>`<button class="tile sm" data-i="${i}"><span class="ic ${setId==="zh"?"hzbig":"ltbig"}">${it.ch}</span><b>${esc(it.sub)}</b><small>${setId==="zh"?esc(it.word.en)+" · "+esc(it.word.sv):"&nbsp;"}${writeDone[it.key]?" "+ico("star"):""}</small></button>`).join("")}</div></div>`;
+    $$("[data-set]").forEach(b=>b.onclick=()=>go("write",{set:b.dataset.set,back:view.back}));
+    return $$("[data-i]").forEach(b=>b.onclick=()=>go("write",{set:setId,i:+b.dataset.i,back:()=>go("write",{set:setId})}))}
+  const H=set.items[view.i];let k=0,drawing=false,idx=0,live=[],samples=[];
   app.innerHTML=`<div class="stage">
     ${buddy("Start at the green dot and follow the arrow!")}
     <div class="trace"><svg id="tr" viewBox="-4 -4 108 108"></svg></div>
@@ -1024,7 +1101,9 @@ VIEWS.write=app=>{
     <div class="reveal" id="hmean"></div>
     <div id="hnext"></div></div>`;
   const svg=$("#tr");
-  const grid=`<rect x="0" y="0" width="100" height="100" rx="6" fill="#fff" stroke="#F1C9E4" stroke-width="2"/><path d="M50 0 L50 100 M0 50 L100 50 M0 0 L100 100 M100 0 L0 100" stroke="#F6DDEE" stroke-width="1.2" stroke-dasharray="3 3" fill="none"/>`;
+  const grid=set.grid==="zh"
+    ?`<rect x="0" y="0" width="100" height="100" rx="6" fill="#fff" stroke="#F1C9E4" stroke-width="2"/><path d="M50 0 L50 100 M0 50 L100 50 M0 0 L100 100 M100 0 L0 100" stroke="#F6DDEE" stroke-width="1.2" stroke-dasharray="3 3" fill="none"/>`
+    :`<rect x="0" y="0" width="100" height="100" rx="6" fill="#fff" stroke="#F1C9E4" stroke-width="2"/><path d="M4 10 L96 10 M4 80 L96 80" stroke="#C9B6EE" stroke-width="1.4" fill="none"/><path d="M4 40 L96 40 M4 95 L96 95" stroke="#E6D9F5" stroke-width="1.2" stroke-dasharray="3 3" fill="none"/>`;
   function draw(){
     let h=grid;
     H.s.forEach((st,j)=>{h+=`<polyline points="${ptsAttr(st)}" class="hs ${j<k?"done":"todo"}"/>`});
@@ -1034,7 +1113,8 @@ VIEWS.write=app=>{
       samples=resample(st)}
     h+=`<polyline id="live" points="" class="hs live"/>`;
     svg.innerHTML=h}
-  const sayH=()=>play([{lang:"zh",text:H.ch,key:"w:"+H.ch+":zh"}]);
+  const sayH=()=>{if(H.lang==="num"){const l=pickLang();return play([{lang:l,text:H.word[l]}])}
+    play([{lang:H.lang,text:H.ch,key:H.lang==="zh"?"w:"+H.ch+":zh":null}])};
   function toSvg(e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());return [q.x,q.y]}
   svg.addEventListener("pointerdown",e=>{
     if(k>=H.s.length)return;const p=toSvg(e);
@@ -1051,14 +1131,15 @@ VIEWS.write=app=>{
   svg.addEventListener("pointerup",end);svg.addEventListener("pointercancel",end);
   function finish(){
     chime();confetti();
-    const w=meaning(),ls=settings.gameLang==="mix"?settings.order:[settings.gameLang];
-    $("#hmean").innerHTML=`<div class="pic bigpic" style="--ps:4.5rem">${picHTML(w.pic)}</div>`+["zh",...ls.filter(l=>l!=="zh")].map(l=>wordRow(w,l)).join("");
+    const w=H.word,ls=writeLangs(H);
+    $("#hmean").innerHTML=`<div class="pic bigpic" style="--ps:4.5rem">${picHTML(w.pic)}</div>`+ls.map(l=>wordRow(w,l)).join("");
     $$("#hmean .wrow").forEach(x=>x.onclick=()=>play([{lang:x.dataset.l,text:w[x.dataset.l]}]));
-    if(writeDone[H.ch]!==dayKey()){writeDone[H.ch]=dayKey();gotWord();const st=addStar();saveAll();if(st)hop(`New sticker! ${art(st,"ico")}`)}
-    const nx=view.i+1<HANZI_WRITE.length;
-    $("#hnext").innerHTML=nx?`<button class="bigbtn go" id="nextH">Next ${HANZI_WRITE[view.i+1].ch} ${ico("next")}</button>`:"";
-    if(nx)$("#nextH").onclick=()=>go("write",{i:view.i+1,back:view.back});
-    play([{lang:"zh",text:H.ch},...ls.filter(l=>l!=="zh").map(l=>({lang:l,text:w[l]})),praise("zh")])}
+    if(writeDone[H.key]!==dayKey()){writeDone[H.key]=dayKey();gotWord();const st=addStar();saveAll();if(st)hop(`New sticker! ${art(st,"ico")}`)}
+    const nx=view.i+1<set.items.length;
+    $("#hnext").innerHTML=nx?`<button class="bigbtn go" id="nextH">Next ${set.items[view.i+1].ch} ${ico("next")}</button>`:"";
+    if(nx)$("#nextH").onclick=()=>go("write",{set:setId,i:view.i+1,back:view.back});
+    const pl=H.lang==="num"?ls.map(l=>({lang:l,text:w[l]})):H.lang==="zh"?[{lang:"zh",text:H.ch},...ls.filter(l=>l!=="zh").map(l=>({lang:l,text:w[l]}))]:[{lang:H.lang,text:H.say}];
+    play([...pl,praise(H.lang==="num"?pickLang():H.lang)])}
   $("#showme").onclick=async()=>{
     stopAll();const my=seqId;draw();
     for(const st of H.s){if(my!==seqId)return;const L=strokeLen(st);
